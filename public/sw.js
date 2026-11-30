@@ -1,4 +1,4 @@
-const CACHE = 'ultimate-charades-v7';
+const CACHE = 'ultimate-charades-v8';
 const CORE = [
   '/',
   '/index.html',

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { decks, type Deck } from './data/decks';
 import { HomeScreen } from './screens/HomeScreen';
+import { DeckScreen } from './screens/DeckScreen';
 import { ReadyScreen } from './screens/ReadyScreen';
 import { GameScreen } from './screens/GameScreen';
 import { SummaryScreen } from './screens/SummaryScreen';
@@ -17,7 +18,7 @@ import {
 } from './lib/motion';
 import type { MotionStatus, PlayedCard, RoundResult } from './types';
 
-type Phase = 'home' | 'ready' | 'play' | 'summary';
+type Phase = 'home' | 'deck' | 'ready' | 'play' | 'summary';
 
 const HELP_KEY = 'ultimate-charades.onboarded';
 
@@ -43,6 +44,12 @@ export default function App() {
     startMotion();
     return () => stopMotion();
   }, []);
+
+  const openDeck = (nextDeck: Deck) => {
+    if (nextDeck.cards.length === 0) return;
+    setDeck(nextDeck);
+    setPhase('deck');
+  };
 
   const beginRound = async (nextDeck: Deck) => {
     if (nextDeck.cards.length === 0) return;
@@ -120,16 +127,26 @@ export default function App() {
     );
   }
 
+  if (phase === 'deck') {
+    return (
+      <DeckScreen
+        deck={deck}
+        duration={duration}
+        onDuration={setDuration}
+        onStart={() => beginRound(deck)}
+        onBack={reset}
+      />
+    );
+  }
+
   return (
     <>
       <HomeScreen
         decks={decks}
-        duration={duration}
         muted={muted}
-        onDuration={setDuration}
         onToggleMuted={() => setMuted((value) => !value)}
         onHelp={() => setHelp(true)}
-        onPick={beginRound}
+        onPick={openDeck}
       />
       {help ? <Onboarding onClose={closeHelp} /> : null}
     </>

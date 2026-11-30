@@ -1,19 +1,10 @@
 import type { CSSProperties } from 'react';
 import type { Deck } from '../data/decks';
 import { deckAccent } from '../lib/palette';
-import {
-  MAX_DURATION,
-  MIN_DURATION,
-  DURATION_STEP,
-  clampDuration,
-  formatDuration,
-} from '../lib/round';
 
 type Props = {
   decks: readonly Deck[];
-  duration: number;
   muted: boolean;
-  onDuration: (seconds: number) => void;
   onToggleMuted: () => void;
   onHelp: () => void;
   onPick: (deck: Deck) => void;
@@ -68,17 +59,7 @@ function HelpIcon() {
   );
 }
 
-export function HomeScreen({
-  decks,
-  duration,
-  muted,
-  onDuration,
-  onToggleMuted,
-  onHelp,
-  onPick,
-}: Props) {
-  const fill = ((duration - MIN_DURATION) / (MAX_DURATION - MIN_DURATION)) * 100;
-
+export function HomeScreen({ decks, muted, onToggleMuted, onHelp, onPick }: Props) {
   return (
     <main className="screen home">
       <header className="home-head">
@@ -105,25 +86,6 @@ export function HomeScreen({
               <SoundIcon muted={muted} />
             </button>
           </div>
-        </div>
-
-        <div className="round-control">
-          <div className="round-head">
-            <span className="round-label">Round time</span>
-            <span className="round-value">{formatDuration(duration)}</span>
-          </div>
-          <input
-            className="duration-slider"
-            type="range"
-            min={MIN_DURATION}
-            max={MAX_DURATION}
-            step={DURATION_STEP}
-            value={duration}
-            onChange={(event) => onDuration(clampDuration(Number(event.target.value)))}
-            aria-label="Round length"
-            aria-valuetext={formatDuration(duration)}
-            style={{ '--fill': `${fill}%` } as CSSProperties}
-          />
         </div>
       </header>
 
