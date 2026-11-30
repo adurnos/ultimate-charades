@@ -1,9 +1,9 @@
-const CACHE = 'ultimate-charades-v5';
+const CACHE = 'ultimate-charades-v7';
 const CORE = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/icon.svg',
+  '/icon-192.png',
   '/icon-512.png',
   '/apple-touch-icon.png',
 ];

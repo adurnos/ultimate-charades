@@ -6,7 +6,6 @@ export function Onboarding({ onClose }: Props) {
   return (
     <div className="onboarding" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
       <div className="onboarding-card">
-        <p className="onboarding-eyebrow">How to play</p>
         <h2 className="onboarding-title" id="onboarding-title">
           Tilt to answer
         </h2>

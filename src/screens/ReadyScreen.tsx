@@ -5,14 +5,13 @@ import type { MotionStatus } from '../types';
 
 type Props = {
   deck: Deck;
-  duration: number;
   motion: MotionStatus;
   muted: boolean;
   onDone: () => void;
   onCancel: () => void;
 };
 
-export function ReadyScreen({ deck, duration, motion, muted, onDone, onCancel }: Props) {
+export function ReadyScreen({ deck, motion, muted, onDone, onCancel }: Props) {
   const [count, setCount] = useState(3);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
@@ -44,10 +43,6 @@ export function ReadyScreen({ deck, duration, motion, muted, onDone, onCancel }:
 
   return (
     <section className="ready">
-      <p className="ready-eyebrow">
-        {deck.name} · {duration}s
-      </p>
-
       {blocked ? (
         <>
           <h2 className="ready-blocked-title">
@@ -66,17 +61,12 @@ export function ReadyScreen({ deck, duration, motion, muted, onDone, onCancel }:
         </>
       ) : (
         <>
-          <p className="ready-instruction">Hold the phone on your forehead</p>
           <div className="count" key={count} aria-hidden="true">
             {count}
           </div>
           <p className="sr-only" role="status">
-            Starting in {count}
+            Starting in {count} for {deck.name}
           </p>
-          <div className="ready-foot">
-            <p className="ready-hints">Tilt down for Correct · up for Skip</p>
-            <p className="ready-tip">Level the phone between words</p>
-          </div>
         </>
       )}
     </section>

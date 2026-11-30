@@ -16,6 +16,7 @@ type Props = {
   duration: number;
   muted: boolean;
   onEnd: (played: PlayedCard[]) => void;
+  onHome: () => void;
 };
 
 type Flash = 'correct' | 'pass';
@@ -28,7 +29,62 @@ const FLASH_MS = 520;
 const WARMUP_MS = 350;
 const SIGNAL_WAIT_MS = 2500;
 
-export function GameScreen({ deck, duration, muted, onEnd }: Props) {
+function PauseIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="6.5" y="5" width="4" height="14" rx="2" fill="currentColor" />
+      <rect x="13.5" y="5" width="4" height="14" rx="2" fill="currentColor" />
+    </svg>
+  );
+}
+
+function PlayIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M8 5.2v13.6L19 12z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function FlagIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6 21V4" />
+      <path d="M6 4h11l-2.2 4L17 12H6z" />
+    </svg>
+  );
+}
+
+function HomeIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 11l8-7 8 7" />
+      <path d="M6.5 9.5V20h11V9.5" />
+    </svg>
+  );
+}
+
+export function GameScreen({ deck, duration, muted, onEnd, onHome }: Props) {
   const [initialQueue] = useState(() => shuffleFresh(deck.cards, recentForDeck(deck.id)));
   const queueRef = useRef(initialQueue);
   const indexRef = useRef(0);
@@ -38,15 +94,20 @@ export function GameScreen({ deck, duration, muted, onEnd }: Props) {
 
   const [secondsLeft, setSecondsLeft] = useState(duration);
   const [flash, setFlash] = useState<Flash | null>(null);
+  const [flashId, setFlashId] = useState(0);
   const [showRecenter, setShowRecenter] = useState(false);
   const [noSignal, setNoSignal] = useState(false);
+  const [paused, setPaused] = useState(false);
   const flashTimeout = useRef<number | undefined>(undefined);
   const warnedSecond = useRef(0);
+  const remainingRef = useRef(duration * 1000);
 
   const playedRef = useRef<PlayedCard[]>([]);
   const endedRef = useRef(false);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const onEndRef = useRef(onEnd);
   onEndRef.current = onEnd;
 
@@ -56,6 +117,7 @@ export function GameScreen({ deck, duration, muted, onEnd }: Props) {
     window.clearTimeout(flashTimeout.current);
     setFlash(null);
     setShowRecenter(false);
+    setPaused(false);
     if (!mutedRef.current) playRoundEnd();
     onEndRef.current(playedRef.current);
   }, []);
@@ -74,6 +136,7 @@ export function GameScreen({ deck, duration, muted, onEnd }: Props) {
       }
 
       setFlash(result);
+      setFlashId((id) => id + 1);
       window.clearTimeout(flashTimeout.current);
       flashTimeout.current = window.setTimeout(() => setFlash(null), FLASH_MS);
 
@@ -94,15 +157,23 @@ export function GameScreen({ deck, duration, muted, onEnd }: Props) {
   registerRef.current = register;
 
   useEffect(() => {
-    const endAt = Date.now() + duration * 1000;
+    let last = Date.now();
     const tick = () => {
-      const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+      const now = Date.now();
+      const elapsed = now - last;
+      last = now;
+
+      if (!pausedRef.current && !endedRef.current) {
+        remainingRef.current = Math.max(0, remainingRef.current - elapsed);
+      }
+
+      const left = Math.ceil(remainingRef.current / 1000);
       setSecondsLeft(left);
       if (left > 0 && left <= 5 && warnedSecond.current !== left) {
         warnedSecond.current = left;
         if (!mutedRef.current) playTimeWarning();
       }
-      if (left <= 0) finish();
+      if (remainingRef.current <= 0) finish();
     };
 
     tick();
@@ -131,6 +202,16 @@ export function GameScreen({ deck, duration, muted, onEnd }: Props) {
 
     const timer = window.setInterval(() => {
       if (endedRef.current) return;
+
+      if (pausedRef.current) {
+        armed = false;
+        needsRecenter = true;
+        neutralSince = null;
+        recenterAt = performance.now();
+        promptShown = false;
+        return;
+      }
+
       const now = performance.now();
       const z = getTiltZ();
 
@@ -186,8 +267,8 @@ export function GameScreen({ deck, duration, muted, onEnd }: Props) {
 
       // Screen pitched toward the floor means "tilt down" (Correct);
       // toward the ceiling means "tilt up" (Skip).
-      if (z <= -TRIGGER_Z) trigger('correct', now);
-      else if (z >= TRIGGER_Z) trigger('pass', now);
+      if (z >= TRIGGER_Z) trigger('correct', now);
+      else if (z <= -TRIGGER_Z) trigger('pass', now);
     }, 40);
 
     return () => window.clearInterval(timer);
@@ -195,16 +276,33 @@ export function GameScreen({ deck, duration, muted, onEnd }: Props) {
 
   useEffect(() => () => window.clearTimeout(flashTimeout.current), []);
 
+  const openPause = () => {
+    if (endedRef.current) return;
+    window.clearTimeout(flashTimeout.current);
+    setFlash(null);
+    setShowRecenter(false);
+    setPaused(true);
+  };
+
   const minutes = Math.floor(secondsLeft / 60);
   const seconds = String(secondsLeft % 60).padStart(2, '0');
 
   return (
     <section className="game">
       <div className="game-top">
-        <button type="button" className="game-btn" onClick={finish} aria-label="End round">
-          End
+        <button
+          type="button"
+          className="game-btn pause-toggle"
+          onClick={openPause}
+          aria-label="Pause round"
+        >
+          <PauseIcon />
         </button>
-        <span className="timer" aria-label={`${secondsLeft} seconds remaining`}>
+        <span
+          className="timer"
+          data-low={secondsLeft > 0 && secondsLeft <= 5 ? 'true' : undefined}
+          aria-label={`${secondsLeft} seconds remaining`}
+        >
           {minutes}:{seconds}
         </span>
         <span />
@@ -215,22 +313,65 @@ export function GameScreen({ deck, duration, muted, onEnd }: Props) {
           className="card-title"
           key={current}
           data-long={current.length > 27 ? 'true' : undefined}
+          data-xlong={current.length > 34 ? 'true' : undefined}
         >
           {current}
         </h1>
       </div>
 
-      <div className="game-hints" aria-live="polite">
-        {showRecenter ? <p className="recenter">Tilt back to level</p> : null}
-        {flash ? (
-          <span className={`flash-badge ${flash}`}>{flash === 'correct' ? 'Correct' : 'Skip'}</span>
-        ) : null}
-      </div>
+      {showRecenter && !paused ? (
+        <div className="recenter-layer">
+          <p className="recenter">
+            <span className="recenter-icon" aria-hidden="true">
+              ↺
+            </span>
+            <span>Back to level</span>
+          </p>
+        </div>
+      ) : null}
 
-      {noSignal ? (
+      {flash && !paused ? (
+        <div
+          key={flashId}
+          className={`result-flash ${flash}`}
+          role="status"
+          aria-live="assertive"
+        >
+          <span className="result-word">{flash === 'correct' ? 'Correct' : 'Skip'}</span>
+        </div>
+      ) : null}
+
+      {noSignal && !paused ? (
         <p className="no-signal" role="status">
           No tilt detected — check motion access
         </p>
+      ) : null}
+
+      {paused ? (
+        <div className="pause-layer" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+          <div className="pause-card">
+            <p className="pause-title" id="pause-title">
+              Paused
+            </p>
+            <button
+              type="button"
+              className="pause-action pause-resume"
+              onClick={() => setPaused(false)}
+              autoFocus
+            >
+              <PlayIcon />
+              Resume
+            </button>
+            <button type="button" className="pause-action" onClick={finish}>
+              <FlagIcon />
+              End round
+            </button>
+            <button type="button" className="pause-action" onClick={onHome}>
+              <HomeIcon />
+              Back to home
+            </button>
+          </div>
+        </div>
       ) : null}
     </section>
   );

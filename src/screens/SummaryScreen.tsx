@@ -13,10 +13,7 @@ export function SummaryScreen({ result, onPlayAgain, onHome }: Props) {
   return (
     <main className="screen summary">
       <header className="summary-head">
-        <p className="summary-eyebrow">
-          {result.deckName} · {result.duration}s
-        </p>
-        <p className="score-label">Score</p>
+        <p className="summary-deck">{result.deckName}</p>
         <p className="score-number">{correct}</p>
         <p className="score-meta">
           {correct} correct · {passed} skipped

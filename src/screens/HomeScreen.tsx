@@ -1,7 +1,13 @@
 import type { CSSProperties } from 'react';
 import type { Deck } from '../data/decks';
 import { deckAccent } from '../lib/palette';
-import { DURATIONS } from '../lib/round';
+import {
+  MAX_DURATION,
+  MIN_DURATION,
+  DURATION_STEP,
+  clampDuration,
+  formatDuration,
+} from '../lib/round';
 
 type Props = {
   decks: readonly Deck[];
@@ -71,59 +77,61 @@ export function HomeScreen({
   onHelp,
   onPick,
 }: Props) {
-  const activeIndex = Math.max(0, DURATIONS.indexOf(duration as (typeof DURATIONS)[number]));
+  const fill = ((duration - MIN_DURATION) / (MAX_DURATION - MIN_DURATION)) * 100;
 
   return (
     <main className="screen home">
       <header className="home-head">
-        <h1 className="home-title">
-          Ultimate <span>Charades</span>
-        </h1>
-        <div className="head-controls">
-          <div
-            className="segmented"
-            role="group"
-            aria-label="Round length"
-            style={{ '--i': activeIndex } as CSSProperties}
-          >
-            <span className="seg-indicator" aria-hidden="true" />
-            {DURATIONS.map((seconds) => (
-              <button
-                key={seconds}
-                type="button"
-                className="seg"
-                data-active={seconds === duration}
-                aria-pressed={seconds === duration}
-                onClick={() => onDuration(seconds)}
-              >
-                {seconds}s
-              </button>
-            ))}
+        <div className="home-bar">
+          <h1 className="home-title">
+            Ultimate <span>Charades</span>
+          </h1>
+          <div className="head-icons">
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="How to play"
+              onClick={onHelp}
+            >
+              <HelpIcon />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={muted ? 'Turn sound on' : 'Mute sound'}
+              aria-pressed={muted}
+              onClick={onToggleMuted}
+            >
+              <SoundIcon muted={muted} />
+            </button>
           </div>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="How to play"
-            onClick={onHelp}
-          >
-            <HelpIcon />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={muted ? 'Turn sound on' : 'Mute sound'}
-            aria-pressed={muted}
-            onClick={onToggleMuted}
-          >
-            <SoundIcon muted={muted} />
-          </button>
+        </div>
+
+        <div className="round-control">
+          <div className="round-head">
+            <span className="round-label">Round time</span>
+            <span className="round-value">{formatDuration(duration)}</span>
+          </div>
+          <input
+            className="duration-slider"
+            type="range"
+            min={MIN_DURATION}
+            max={MAX_DURATION}
+            step={DURATION_STEP}
+            value={duration}
+            onChange={(event) => onDuration(clampDuration(Number(event.target.value)))}
+            aria-label="Round length"
+            aria-valuetext={formatDuration(duration)}
+            style={{ '--fill': `${fill}%` } as CSSProperties}
+          />
         </div>
       </header>
 
       <div className="category-grid">
-        {decks.map((deck) => {
+        {decks.map((deck, index) => {
           const accent = deckAccent(deck.id);
           const style = {
+            '--i': index,
             '--card-bg': accent.bg,
             '--card-ink': accent.ink,
             '--card-accent': accent.border,

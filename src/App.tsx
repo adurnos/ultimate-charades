@@ -95,7 +95,6 @@ export default function App() {
           <ReadyScreen
             key={`ready-${round}`}
             deck={deck}
-            duration={duration}
             motion={motion}
             muted={muted}
             onDone={() => setPhase('play')}
@@ -108,6 +107,7 @@ export default function App() {
             duration={duration}
             muted={muted}
             onEnd={handleEnd}
+            onHome={reset}
           />
         )}
       </LandscapeStage>
